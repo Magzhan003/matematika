@@ -201,7 +201,11 @@ export const trigEqGens: TGen[] = [
       const per = k === 1 ? '2\\pi n' : k === 2 ? '\\pi n' : `\\frac{2\\pi n}{${k}}`
       const perW = k === 1 ? '\\pi n' : k === 2 ? '2\\pi n' : `\\frac{\\pi n}{${k}}`
       const right = fam(`x = \\pm${th}`, per)
-      const wrong = [fam(`x = \\pm${th}`, perW), fam(`x = \\pm${pi(ap, ad)}`, per), fam(`x = (-1)^n${th}`, k === 1 ? '\\pi n' : `\\frac{\\pi n}{${k}}`), fam(`x = \\pm${pi(ad - ap, ad * k)}`, per)]
+      // ±a + P·n equals ±b + P·n when a ± b is a multiple of P: such a distractor would also be right
+      const P = (2 * Math.PI) / k, A = ((ap / ad) * Math.PI) / k
+      const same = (b: number) => [A - b, A + b].some((x) => Math.abs(x / P - Math.round(x / P)) < 1e-9)
+      const wrong = [fam(`x = \\pm${th}`, perW), fam(`x = (-1)^n${th}`, k === 1 ? '\\pi n' : `\\frac{\\pi n}{${k}}`)]
+      for (const [n, d] of [[ap, ad], [ad - ap, ad * k], [ap, 2 * ad * k]]) if (!same((n / d) * Math.PI)) wrong.push(fam(`x = \\pm${pi(n, d)}`, per))
       const t = ((ap / ad) * Math.PI) / k
       const sols = [...famRoots(t, (2 * Math.PI) / k, -5, 5), ...famRoots(-t, (2 * Math.PI) / k, -5, 5)]
       const kx = k === 1 ? 'x' : `${k}x`
@@ -217,7 +221,9 @@ export const trigEqGens: TGen[] = [
       const ph = pick(r, [2, 3, 4]) * (r() < 0.5 ? 1 : -1) // φ in π/12 units
       const ans = thp - ph // x + φ = θ → x = θ − φ
       const right = fam(`x = ${pi(ans, 12)}`, '\\pi n')
-      const wrong = [fam(`x = ${pi(thp + ph, 12)}`, '\\pi n'), fam(`x = ${pi(ans, 12)}`, '2\\pi n'), fam(`x = ${pi(-thp - ph, 12)}`, '\\pi n'), fam(`x = ${pi(6 - thp - ph, 12)}`, '\\pi n')]
+      // families with period π coincide when their bases differ by a multiple of π (12 units)
+      const wrong = [thp + ph, -thp - ph, 6 - thp - ph, ans + 6, ans + 4].filter((x) => (x - ans) % 12 !== 0).map((x) => fam(`x = ${pi(x, 12)}`, '\\pi n'))
+      wrong.splice(1, 0, fam(`x = ${pi(ans, 12)}`, '2\\pi n'))
       const phT = pi(Math.abs(ph), 12)
       const t = (ans / 12) * Math.PI
       return q(r, 'tg-shift', l(`$\\mathrm{tg}\\left(x ${ph > 0 ? '+' : '-'} ${phT}\\right) = ${neg ? '-' : ''}${V0.tex}$ теңдеуін шешіңіз.`, `Решите уравнение $\\mathrm{tg}\\left(x ${ph > 0 ? '+' : '-'} ${phT}\\right) = ${neg ? '-' : ''}${V0.tex}$.`),

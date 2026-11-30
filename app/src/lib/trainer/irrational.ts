@@ -22,7 +22,7 @@ export const irrationalGens: TGen[] = [
   {
     id: 'rationalize', make: (r) => {
       const a = pick(r, [2, 3, 5, 6, 7, 10, 11]), b = pick(r, [2, 3, 5, 6, 7].filter((x) => x < a))
-      if (b === undefined) throw new Error('need b < a')
+      if (b === undefined || a - b < 2) throw new Error('need a − b ≥ 2: with 1 a distractor equals the answer')
       const k = ri(r, 1, 4), c = k * (a - b)
       const right = `${k === 1 ? '' : k}(\\sqrt{${a}} + \\sqrt{${b}})`
       return q(r, 'rationalize', l(`Бөлімін иррационалдықтан арылтыңыз: $\\dfrac{${c}}{\\sqrt{${a}} - \\sqrt{${b}}}$.`, `Избавьтесь от иррациональности в знаменателе: $\\dfrac{${c}}{\\sqrt{${a}} - \\sqrt{${b}}}$.`),

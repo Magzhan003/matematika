@@ -4,10 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MathText } from '../components/MathText'
 import { Tex } from '../components/Tex'
-import { materialById, materials, trainer, type L, type Material, type MCQ, type SumWork } from '../data/materials'
-import { topicById } from '../data/topics'
+import { generalTest, isTrainer, materialById, materials, trainerChapters, trainerForTopic, type L, type Material, type MCQ, type SumWork } from '../data/materials'
 import type { Lang } from '../i18n'
 import { texValue, typedValue } from '../lib/numanswer'
+import { useRole } from '../lib/role'
 
 const LETTERS = 'ABCD'
 const figs = import.meta.glob('../assets/materials/*.webp', { eager: true, import: 'default' }) as Record<string, string>
@@ -49,25 +49,32 @@ function MaterialCard({ m, lang }: { m: Material; lang: Lang }) {
   )
 }
 
-function TrainerTable({ lang, topic }: { lang: Lang; topic?: string }) {
-  const { t } = useTranslation()
-  const rows = topic ? trainer.filter((p) => p.topics.includes(topic)) : trainer
-  if (!rows.length) return null
+/** The trainer on the ЕНТ page: the general test and every section, chapter by chapter. */
+export function EntTrainer() {
+  const { t, i18n } = useTranslation()
+  const lang = (i18n.language === 'kz' ? 'kz' : 'ru') as Lang
+  const best = loadBest()
+  const score = (id: string, n: number) => (best[id] !== undefined ? <span className="mat-best">✓ {best[id]} / {n}</span> : null)
   return (
-    <section className="card mat-trainer">
+    <section className="ent-trainer">
       <h2>{t('mat.trainer')}</h2>
-      <div className="table-wrap">
-        <table className="journal">
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.ch}>
-                <td><b>{p.ch}</b></td>
-                <td>{p.title[lang]}<div className="chips" style={{ marginTop: 4 }}>{p.topics.map((id) => topicById(id) && <Link key={id} className="chip" to={`/practice/${id}`}>{topicById(id)!.title[lang]}</Link>)}</div></td>
-                <td className="nowrap">{t('mat.pages', { a: p.from, b: p.to })}</td>
-              </tr>
+      <p className="muted" style={{ margin: 0 }}>{t('mat.trainerIntro')}</p>
+      <Link className="card ent-general" to={`/materials?m=${generalTest.id}`}>
+        <b>{generalTest.title[lang]}</b>
+        <span className="muted small">{t('mat.count.test', { n: generalTest.mcq!.length })} · {t('mat.min', { n: generalTest.minutes })} · {generalTest.source![lang]}</span>
+        {score(generalTest.id, generalTest.mcq!.length)}
+      </Link>
+      <div className="ent-chapters">
+        {trainerChapters.map((c) => (
+          <div key={c.n} className="card ent-chapter">
+            <h3><span className="ent-roman">{c.n}</span> {c.title[lang]}</h3>
+            {c.sections.map((x) => (
+              <Link key={x.id} className="ent-sec" to={`/materials?m=${x.id}`}>
+                <span className="ent-par">{x.par}</span><span>{x.title[lang]}</span>{score(x.id, 20)}
+              </Link>
             ))}
-          </tbody>
-        </table>
+          </div>
+        ))}
       </div>
     </section>
   )
@@ -428,13 +435,14 @@ function MaterialView({ m: base, lang }: { m: Material; lang: Lang }) {
   const [params, setParams] = useSearchParams()
   const seed = Math.max(1, Number(params.get('v')) || 1)
   const m = useMemo(() => (base.gen ? { ...base, mcq: base.gen(seed) } : base), [base, seed])
+  const { role } = useRole()
   const newVariant = () => { const p = new URLSearchParams(params); p.set('v', String(Math.floor(Math.random() * 9000) + 2)); setParams(p, { replace: true }) }
-  const tabs: Tab[] = m.kind === 'summative' ? [] : [...(m.theory ? ['theory' as const] : []), 'test', 'print']
+  const tabs: Tab[] = m.kind === 'summative' ? [] : [...(m.theory ? ['theory' as const] : []), 'test', ...(role === 'teacher' ? ['print' as const] : [])]
   const [tab, setTab] = useState<Tab>(m.theory ? 'theory' : 'test')
   return (
     <div className="page mat-page">
       <div className="no-print">
-        <Link to="/materials" className="muted small">{t('mat.back')}</Link>
+        <Link to={isTrainer(m.id) ? '/ent' : '/materials'} className="muted small">{t(isTrainer(m.id) ? 'mat.backEnt' : 'mat.back')}</Link>
         <h1 style={{ margin: '6px 0 4px' }}>{m.title[lang]}</h1>
         <p className="muted" style={{ margin: 0 }}>
           {m.grade === 'ent' ? t('mat.ent') : t('grade.n', { n: m.grade })} · {t(`mat.kind.${m.kind}`)} · {t(`mat.count.${m.kind}`, { n: count(m) })}
@@ -470,10 +478,12 @@ export function Materials() {
   const lang = (i18n.language === 'kz' ? 'kz' : 'ru') as Lang
   const [params] = useSearchParams()
   const open = params.get('m')
-  const m = open ? materialById(open) : undefined
+  const { role } = useRole()
+  const found = open ? materialById(open) : undefined
+  const m = found?.kind === 'summative' && role !== 'teacher' ? undefined : found
   const [filter, setFilter] = useState<Filter>('all')
-  const list = useMemo(() => materials.filter((x) => inFilter(x, filter)), [filter])
-  if (m) return <MaterialView m={m} lang={lang} />
+  const list = useMemo(() => materials.filter((x) => inFilter(x, filter) && (role === 'teacher' || x.kind !== 'summative')), [filter, role])
+  if (m) return <MaterialView key={m.id} m={m} lang={lang} />
   return (
     <div className="page mat-page">
       <h1>{t('mat.title')}</h1>
@@ -482,7 +492,6 @@ export function Materials() {
         {(['all', 'school', 'senior', 'ent'] as const).map((f) => <button key={f} className={`chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>{t(`mat.f_${f}`)}</button>)}
       </div>
       <div className="mat-grid">{list.map((x) => <MaterialCard key={x.id} m={x} lang={lang} />)}</div>
-      <TrainerTable lang={lang} />
     </div>
   )
 }
@@ -491,14 +500,13 @@ export function Materials() {
 export function TopicMaterials({ topic }: { topic: string }) {
   const { t, i18n } = useTranslation()
   const lang = (i18n.language === 'kz' ? 'kz' : 'ru') as Lang
-  const list = materials.filter((m) => m.topics.includes(topic))
-  const pages = trainer.filter((p) => p.topics.includes(topic))
-  if (!list.length && !pages.length) return null
+  const { role } = useRole()
+  const list = [...materials, ...trainerForTopic(topic)].filter((m) => m.topics.includes(topic) && (role === 'teacher' || m.kind !== 'summative'))
+  if (!list.length) return null
   return (
     <div className="card mat-topic">
       <h3 style={{ margin: 0 }}>{t('mat.forTopic')}</h3>
       {list.length > 0 && <div className="chips">{list.map((m) => <Link key={m.id} className="chip" to={`/materials?m=${m.id}`}>{t(`mat.kind.${m.kind}`)}: {m.title[lang]}</Link>)}</div>}
-      {pages.length > 0 && <div className="muted small">{t('mat.trainerShort')}: {pages.map((p) => `${p.ch} (${t('mat.pages', { a: p.from, b: p.to })})`).join('; ')}</div>}
     </div>
   )
 }

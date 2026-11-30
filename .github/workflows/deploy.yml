@@ -38,7 +38,8 @@ jobs:
           npx tsx scripts/audit.ts
           npx tsx scripts/check-db.ts
           npx tsx scripts/check-materials.ts
-          npx tsx scripts/check-trainer.ts 120
+          npx tsx scripts/check-trainer.ts 40
+          npx tsx scripts/check-options.ts 200
       - name: Build
         run: npm run build
         env:

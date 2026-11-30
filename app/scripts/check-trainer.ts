@@ -31,7 +31,7 @@ for (const m of trainerSets) {
   const seen = new Set<string>()
   for (let seed = 1; seed <= N; seed++) {
     const qs = m.gen!(seed) as TQ[]
-    if (qs.length !== 20) fail(`${m.id}#${seed}`, `${qs.length} questions`)
+    if (qs.length !== m.mcq!.length || (m.id !== "tr-general" && qs.length !== 20)) fail(`${m.id}#${seed}`, `${qs.length} questions`)
     for (const q of qs) {
       total++
       seen.add(q.type)

@@ -5,6 +5,7 @@ import { MistakeHint } from '../components/MistakeHint'
 import { ProblemVisual } from '../components/ProblemVisual'
 import { Solution } from '../components/ProblemCard'
 import { Tex } from '../components/Tex'
+import { EntTrainer } from './Materials'
 import { sections, topicById, type Section } from '../data/topics'
 import type { Lang } from '../i18n'
 import { choices, gens, gensFor, sectionOfGen, type Problem } from '../lib/bank'
@@ -100,6 +101,7 @@ export function Ent() {
             </button>
           ))}
         </div>
+        <EntTrainer />
         <button className="card literacy-card" onClick={() => start(literacy)}>
           <span style={{ fontSize: 28 }}>📊</span>
           <span style={{ display: 'grid', gap: 4, textAlign: 'left' }}>
