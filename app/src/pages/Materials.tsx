@@ -67,12 +67,14 @@ export function EntTrainer() {
       <div className="ent-chapters">
         {trainerChapters.map((c) => (
           <div key={c.n} className="card ent-chapter">
-            <h3><span className="ent-roman">{c.n}</span> {c.title[lang]}</h3>
-            {c.sections.map((x) => (
-              <Link key={x.id} className="ent-sec" to={`/materials?m=${x.id}`}>
-                <span className="ent-par">{x.par}</span><span>{x.title[lang]}</span>{score(x.id, 20)}
-              </Link>
-            ))}
+            <h3><span className="ent-roman">{c.n}</span><span>{c.title[lang]}</span></h3>
+            <div className="ent-secs">
+              {c.sections.map((x) => (
+                <Link key={x.id} className={`ent-sec ${x.par ? '' : 'no-par'}`} to={`/materials?m=${x.id}`}>
+                  {x.par && <span className="ent-par">{x.par}</span>}<span>{x.title[lang]}</span>{score(x.id, 20)}
+                </Link>
+              ))}
+            </div>
           </div>
         ))}
       </div>
