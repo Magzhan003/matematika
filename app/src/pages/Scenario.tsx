@@ -2,24 +2,39 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { beep, FullscreenButton } from '../components/class/tools'
+import { MathText } from '../components/MathText'
 import { ProblemVisual } from '../components/ProblemVisual'
 import { Tex } from '../components/Tex'
 import { curriculum, currentQuarter } from '../data/curriculum'
 import type { Formula } from '../data/formulas'
+import { lessonsOf, type PlanLesson } from '../data/lessonplan'
 import { topicById } from '../data/topics'
 import type { Lang } from '../i18n'
-import type { Problem } from '../lib/bank'
-import { buildScenario, type Stage } from '../lib/scenario'
+import { buildLesson, buildScenario, type Item, type Stage } from '../lib/scenario'
 
 const icons: Record<Stage['key'], string> = { org: '👋', warmup: '🧠', recall: '🔁', new: '💡', practice: '✏️', check: '📝', reflect: '🪞' }
 const fmt = (s: number) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.max(0, s) % 60).padStart(2, '0')}`
 
-function Task({ p, lang, show }: { p: Problem; lang: Lang; show: boolean }) {
+const Answer = ({ p, lang }: { p: Item; lang: Lang }) => (p.answerText ? <MathText text={p.answerText[lang]} /> : <Tex tex={p.answer} />)
+function Task({ p, lang, show }: { p: Item; lang: Lang; show: boolean }) {
   return (
     <li>
-      <span className="pr-body">{p.text[lang]} {p.tex && <Tex tex={p.tex} />}<ProblemVisual p={p} /></span>
-      {show && <div className="scn-ans">→ <Tex tex={p.answer} /></div>}
+      <span className="pr-body">{p.inline ? <MathText text={p.text[lang]} /> : p.text[lang]} {p.tex && <Tex tex={p.tex} />}<ProblemVisual p={p} /></span>
+      {show && <div className="scn-ans">→ <Answer p={p} lang={lang} /></div>}
     </li>
+  )
+}
+/** A worked example: the task, its solution lines one by one, the answer. */
+function Worked({ p, lang, steps, title }: { p: Item; lang: Lang; steps: number; title: string }) {
+  const lines = p.steps ?? []
+  return (
+    <div className="scn-formula scn-worked">
+      <div className="scn-formula-title">{title}</div>
+      <div>{p.inline ? <MathText text={p.text[lang]} /> : p.text[lang]} {p.tex && <Tex tex={p.tex} />}<ProblemVisual p={p} /></div>
+      {lines.slice(0, steps).map((s, i) => <Tex key={i} tex={s} block />)}
+      {p.solution && steps > 0 && <p className="scn-explain"><MathText text={p.solution[lang]} /></p>}
+      {steps > lines.length && <div className="scn-ans">→ <Answer p={p} lang={lang} /></div>}
+    </div>
   )
 }
 
@@ -47,8 +62,12 @@ function StageBody({ st, lang, show, steps, prevTitle, topicTitle }: { st: Stage
   switch (st.key) {
     case 'org': return <div className="scn-org"><div className="scn-topic">{topicTitle}</div><p>{t('scn.goal')}</p></div>
     case 'warmup': return <>{prevTitle && <p className="muted">{t('scn.prev', { topic: prevTitle })}</p>}<ol className="scn-tasks">{st.problems!.map((p, i) => <Task key={i} p={p} lang={lang} show={show} />)}</ol></>
-    case 'recall': return st.formulas!.length ? <div className="scn-grid">{st.formulas!.map((f) => <FormulaBlock key={f.id} f={f} lang={lang} />)}</div> : <p className="muted">{t('scn.noFormulas')}</p>
-    case 'new': return st.formulas!.length ? <>{st.formulas!.map((f) => <div key={f.id}><FormulaBlock f={f} lang={lang} steps={steps} /><Link className="no-print small" to={`/lesson/${f.id}`}>📖 {t('scn.fullLesson')}</Link></div>)}</> : <p className="muted">{t('scn.noFormulas')}</p>
+    case 'recall': return st.formulas!.length || st.rule ? <div className="scn-grid">{st.rule && <div className="scn-formula scn-rule"><MathText text={st.rule[lang]} /></div>}{st.formulas!.map((f) => <FormulaBlock key={f.id} f={f} lang={lang} />)}</div> : <p className="muted">{t('scn.noFormulas')}</p>
+    case 'new': return st.formulas!.length || st.rule || st.worked ? <>
+      {st.rule && <div className="scn-formula scn-rule"><div className="scn-formula-title">{t('scn.rule')}</div><MathText text={st.rule[lang]} /></div>}
+      {st.formulas!.map((f) => <div key={f.id}><FormulaBlock f={f} lang={lang} steps={steps} /><Link className="no-print small" to={`/lesson/${f.id}`}>📖 {t('scn.fullLesson')}</Link></div>)}
+      {st.worked && <Worked p={st.worked} lang={lang} steps={steps} title={t('scn.worked')} />}
+    </> : <p className="muted">{t('scn.noFormulas')}</p>
     case 'practice': return <ol className="scn-tasks">{st.problems!.map((p, i) => <Task key={i} p={p} lang={lang} show={show} />)}</ol>
     case 'check': return <div className="scn-grid">{st.variants!.map((v, k) => <div key={k}><b>{t('teach.variant', { n: k + 1 })}</b><ol className="scn-tasks">{v.map((p, i) => <Task key={i} p={p} lang={lang} show={show} />)}</ol></div>)}</div>
     case 'reflect': return (
@@ -66,12 +85,15 @@ export function Scenario() {
   const lang = (i18n.language === 'kz' ? 'kz' : 'ru') as Lang
   const [grade, setGrade] = useState(7)
   const [q, setQ] = useState<number>(currentQuarter())
-  const ids = curriculum[grade][q - 1]
+  const ids = curriculum[grade][q - 1], list = useMemo(() => lessonsOf(grade, q), [grade, q])
+  // either a lesson of the plan or, at the end of the list, a revision of a whole topic
   const [topic, setTopic] = useState<string>('')
-  const tp = ids.includes(topic) ? topic : ids[0]
+  const lesson: PlanLesson | undefined = topic.startsWith('rev:') && ids.includes(topic.slice(4)) ? undefined : list.find((x) => x.id === topic) ?? list[0]
+  const tp = lesson ? lesson.topic : topic.slice(4)
+  const groups = useMemo(() => list.reduce<[string, PlanLesson[]][]>((a, x) => { const g = a.find((y) => y[0] === x.topic); if (g) g[1].push(x); else a.push([x.topic, [x]]); return a }, []), [list])
   const [len, setLen] = useState<40 | 45>(40)
   const [seed, setSeed] = useState(() => 1000 + Math.floor(Math.random() * 9000))
-  const sc = useMemo(() => buildScenario(tp, grade, len, seed), [tp, grade, len, seed])
+  const sc = useMemo(() => (lesson ? buildLesson(lesson, len, seed) : buildScenario(tp, grade, len, seed)), [lesson, tp, grade, len, seed])
   const [run, setRun] = useState(false)
   const [k, setK] = useState(0)
   const [left, setLeft] = useState(0)
@@ -80,7 +102,7 @@ export function Scenario() {
   const [steps, setSteps] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const st = sc.stages[k]
-  const title = (id: string | null) => (id ? topicById(id)?.title[lang] ?? id : '')
+  const title = (id: string) => topicById(id)?.title[lang] ?? id, heading = lesson ? sc.title[lang] : `${t('scn.revision')}: ${sc.title[lang]}`
 
   const go = (n: number) => { const x = Math.max(0, Math.min(sc.stages.length - 1, n)); setK(x); setLeft(sc.stages[x].minutes * 60); setShow(false); setSteps(0) }
   useEffect(() => {
@@ -103,7 +125,7 @@ export function Scenario() {
   })
 
   if (run) {
-    const maxSteps = Math.max(0, ...(st.formulas ?? []).map((f) => f.example.steps.length))
+    const maxSteps = Math.max(st.worked ? (st.worked.steps?.length ?? 0) + 1 : 0, ...(st.formulas ?? []).map((f) => f.example.steps.length))
     return (
       <div className="page">
         <div className="scn-stage" ref={box}>
@@ -112,7 +134,7 @@ export function Scenario() {
             <h2>{icons[st.key]} {t(`scn.stages.${st.key}`)} <span className="muted small">· {st.minutes} {t('cls.min')}</span></h2>
             <div className={`scn-clock ${left <= 0 ? 'over' : left <= 60 ? 'soon' : ''}`}>{left < 0 ? '+' : ''}{fmt(Math.abs(left))}</div>
           </div>
-          <div className="scn-body"><StageBody st={st} lang={lang} show={show} steps={st.key === 'new' ? steps : 0} prevTitle={title(sc.prevTopic)} topicTitle={title(tp)} /></div>
+          <div className="scn-body"><StageBody st={st} lang={lang} show={show} steps={st.key === 'new' ? steps : 0} prevTitle={sc.prevTitle?.[lang]} topicTitle={heading} /></div>
           <div className="chips scn-controls">
             <button className="btn btn-sm" onClick={() => go(k - 1)} disabled={k === 0}>← {t('scn.back')}</button>
             {st.key === 'new' && steps < maxSteps && <button className="btn btn-sm" onClick={() => setSteps(steps + 1)}>👣 {t('scn.nextStep')}</button>}
@@ -134,7 +156,11 @@ export function Scenario() {
         <div className="card" style={{ display: 'grid', gap: 12 }}>
           <div className="chips">{[5, 6, 7, 8, 9, 10, 11].map((g) => <button key={g} className={`chip ${grade === g ? 'on' : ''}`} onClick={() => setGrade(g)}>{t('grade.n', { n: g })}</button>)}</div>
           <div className="chips">{[1, 2, 3, 4].map((x) => <button key={x} className={`chip ${q === x ? 'on' : ''}`} onClick={() => setQ(x)}>{t('prog.quarter', { n: x })}</button>)}</div>
-          <div className="chips">{ids.map((id) => <button key={id} className={`chip ${tp === id ? 'on' : ''}`} onClick={() => setTopic(id)}>{title(id)}</button>)}</div>
+          <div className="scn-lessons">
+            <div className="muted small">{t('scn.count', { n: list.length })}</div>
+            {groups.map(([id, xs]) => <div key={id}><b>{title(id)}</b><div>{xs.map((x) => <button key={x.id} className={lesson?.id === x.id ? 'on' : ''} aria-pressed={lesson?.id === x.id} onClick={() => setTopic(x.id)}><i>{list.indexOf(x) + 1}</i>{x.title[lang]}</button>)}</div></div>)}
+            <div><b>{t('scn.revision')}</b><div>{ids.map((id) => <button key={id} className={!lesson && tp === id ? 'on' : ''} aria-pressed={!lesson && tp === id} onClick={() => setTopic(`rev:${id}`)}><i>↻</i>{title(id)}</button>)}</div></div>
+          </div>
           <div className="chips" style={{ alignItems: 'center' }}>
             <span className="muted small">{t('scn.length')}:</span>
             {([40, 45] as const).map((n) => <button key={n} className={`chip ${len === n ? 'on' : ''}`} onClick={() => setLen(n)}>{n} {t('cls.min')}</button>)}
@@ -147,12 +173,12 @@ export function Scenario() {
         </div>
       </div>
       <section className="sheet scn-plan">
-        <div className="sheet-head"><b>{t('scn.planTitle')}: {title(tp)}</b><span className="small">{t('grade.n', { n: grade })} · {sc.total} {t('cls.min')}</span></div>
+        <div className="sheet-head"><b>{t('scn.planTitle')}: {heading}</b><span className="small">{t('grade.n', { n: grade })} · {sc.total} {t('cls.min')}</span></div>
         {sc.stages.map((s, i) => (
           <div key={s.key} className="scn-plan-stage">
             <div className="scn-plan-head"><b>{i + 1}. {icons[s.key]} {t(`scn.stages.${s.key}`)}</b><span>{s.minutes} {t('cls.min')}</span></div>
             <p className="muted small">{t(`scn.hint.${s.key}`)}</p>
-            <StageBody st={s} lang={lang} show steps={99} prevTitle={title(sc.prevTopic)} topicTitle={title(tp)} />
+            <StageBody st={s} lang={lang} show steps={99} prevTitle={sc.prevTitle?.[lang]} topicTitle={heading} />
           </div>
         ))}
       </section>
