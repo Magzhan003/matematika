@@ -8,22 +8,22 @@ import type { Level } from '../data/formulas'
 
 export type SGen = { id: string; level: Level; make: (r: Rng) => Problem & { ck?: [string, number] } }
 type B = { t: L; x?: string; a: string; s?: string[]; ck?: [string, number] }
-const l = (kz: string, ru: string): L => ({ kz, ru })
+export const l = (kz: string, ru: string): L => ({ kz, ru })
 export const SG: Record<string, SGen> = {}
-const g = (id: string, level: Level, f: (r: Rng) => B) => {
+export const g = (id: string, level: Level, f: (r: Rng) => B) => {
   SG[id] = { id, level, make: (r) => { const b = f(r); return { gen: `s:${id}`, topic: '', level, text: b.t, tex: b.x ?? '', answer: b.a, steps: b.s, ck: b.ck } } }
 }
 /** Decimal number for TeX with a comma. */
-const d = (x: number) => String(Number(x.toFixed(6))).replace('.', '{,}')
-const n3 = (x: number) => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '\\,')
-const mixed = (n: number, m: number) => { const k = gcd(n, m) || 1, a = n / k, b = m / k; if (b === 1) return String(a); const w = Math.floor(a / b); return w ? `${w}\\dfrac{${a - w * b}}{${b}}` : `\\dfrac{${a}}{${b}}` }
-const br = (x: number) => (x < 0 ? `(${x})` : String(x))
-const par = (x: number) => (x < 0 ? `- ${-x}` : `+ ${x}`)
-const calc = l('Есепте', 'Вычисли'), solve = l('Теңдеуді шеш', 'Реши уравнение'), ineq = l('Теңсіздікті шеш', 'Реши неравенство'), simp = l('Өрнекті ықшамда', 'Упрости выражение')
+export const d = (x: number) => String(Number(x.toFixed(6))).replace('.', '{,}')
+export const n3 = (x: number) => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '\\,')
+export const mixed = (n: number, m: number) => { const k = gcd(n, m) || 1, a = n / k, b = m / k; if (b === 1) return String(a); const w = Math.floor(a / b); return w ? `${w}\\dfrac{${a - w * b}}{${b}}` : `\\dfrac{${a}}{${b}}` }
+export const br = (x: number) => (x < 0 ? `(${x})` : String(x))
+export const par = (x: number) => (x < 0 ? `- ${-x}` : `+ ${x}`)
+export const calc = l('Есепте', 'Вычисли'), solve = l('Теңдеуді шеш', 'Реши уравнение'), ineq = l('Теңсіздікті шеш', 'Реши неравенство'), simp = l('Өрнекті ықшамда', 'Упрости выражение')
 /** A Pythagorean triple, also scaled. */
-const tri = (r: Rng): [number, number, number] => { const t = pick(r, [[3, 4, 5], [4, 3, 5], [5, 12, 13], [12, 5, 13], [8, 15, 17], [15, 8, 17], [7, 24, 25], [20, 21, 29]]), k = t[2] > 15 ? ri(r, 1, 2) : ri(r, 1, 5); return [t[0] * k, t[1] * k, t[2] * k] }
-const plain = (n: number, m: number) => `\\dfrac{${n}}{${m}}`
-const cop = (r: Rng, a: number, b: number, m: number) => { let x = ri(r, a, b); while (gcd(x, m) !== 1) x = ri(r, a, b); return x }
+export const tri = (r: Rng): [number, number, number] => { const t = pick(r, [[3, 4, 5], [4, 3, 5], [5, 12, 13], [12, 5, 13], [8, 15, 17], [15, 8, 17], [7, 24, 25], [20, 21, 29]]), k = t[2] > 15 ? ri(r, 1, 2) : ri(r, 1, 5); return [t[0] * k, t[1] * k, t[2] * k] }
+export const plain = (n: number, m: number) => `\\dfrac{${n}}{${m}}`
+export const cop = (r: Rng, a: number, b: number, m: number) => { let x = ri(r, a, b); while (gcd(x, m) !== 1) x = ri(r, a, b); return x }
 
 /* ---------- grade 5: natural numbers ---------- */
 g('n-add', 'easy', (r) => { const a = ri(r, 1200, 9800), b = ri(r, 1100, 8900), s = r() < .5, [x, y] = s ? [a, b] : [a + b, b]; return { t: calc, x: s ? `${n3(x)} + ${n3(y)}` : `${n3(x)} - ${n3(y)}`, a: n3(s ? a + b : a), ck: [s ? `${x}+${y}` : `${x}-${y}`, s ? a + b : a] } })

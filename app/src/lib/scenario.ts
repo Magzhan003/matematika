@@ -5,17 +5,22 @@
  */
 import { curriculum } from '../data/curriculum'
 import { formulas, type Formula, type Level } from '../data/formulas'
+import { before, courseOfLesson, type KtpLesson } from '../data/ktp'
 import { planLessons, type PlanLesson } from '../data/lessonplan'
 import { trainerChapters } from '../data/materials/trainer-sets'
 import { geometrySections, topicById, type L } from '../data/topics'
 import { SG } from './scenario-gens'
+import './scenario-gens-ktp'
+import './scenario-gens-ktp2'
 import { gens, seeded, type Gen, type Problem, type Rng } from './bank'
 
 export type StageKey = 'org' | 'warmup' | 'recall' | 'new' | 'practice' | 'check' | 'reflect'
 /** A task of a lesson; trainer tasks have inline TeX in the text, an answer in words and a written solution. */
 export type Item = Problem & { inline?: boolean; answerText?: L; solution?: L }
-export type Stage = { key: StageKey; minutes: number; problems?: Item[]; variants?: Item[][]; formulas?: Formula[]; homework?: Item[]; rule?: L; worked?: Item }
-export type Scenario = { topic: string; title: L; prevTitle: L | null; grade: number; stages: Stage[]; total: number }
+export type StageLabel = StageKey | 'example' | 'sor' | 'soch'
+/** `label` renames the stage: one more hour has an example instead of new material, a summative lesson has БЖБ or ТЖБ. */
+export type Stage = { key: StageKey; label?: StageLabel; minutes: number; problems?: Item[]; variants?: Item[][]; formulas?: Formula[]; homework?: Item[]; rule?: L; worked?: Item }
+export type Scenario = { lesson?: KtpLesson; topic: string; title: L; prevTitle: L | null; grade: number; stages: Stage[]; total: number }
 
 const MINUTES: Record<40 | 45, Record<StageKey, number>> = {
   40: { org: 2, warmup: 5, recall: 4, new: 10, practice: 11, check: 6, reflect: 2 },
@@ -95,9 +100,10 @@ export function maker(name: string): Maker | null {
 function draw(names: string[], n: number, r: Rng, skip = new Set<string>()): Item[] {
   const ms = names.map(maker).filter((m): m is Maker => !!m).sort((a, b) => rank[a.level] - rank[b.level])
   const out: Item[] = []
+  let shift = 0, miss = 0      // a type that has run out of new tasks gives way to the next one
   for (let i = 0; ms.length && out.length < n && i < n * 60; i++) {
-    const p = ms[out.length % ms.length].make(r), key = p.text.ru + p.tex + JSON.stringify(p.visual ?? '')
-    if (skip.has(key)) continue
+    const p = ms[(out.length + shift) % ms.length].make(r), key = p.text.ru + p.tex + JSON.stringify(p.visual ?? '')
+    if (skip.has(key)) { if (++miss % 15 === 0) shift++; continue }
     skip.add(key); out.push(p)
   }
   return out
@@ -136,4 +142,51 @@ export function buildLesson(x: PlanLesson, length: 40 | 45, seed: number): Scena
     { key: 'reflect', minutes: m.reflect, homework: fill(3, seeded(seed * 7 + 3)) },
   ]
   return { topic: x.topic, title: x.title, prevTitle: prev ? prev.title : null, grade: x.grade, stages, total: stages.reduce((a, b) => a + b.minutes, 0) }
+}
+
+/* ---------- one lesson of the school calendar plan ---------- */
+const MIN_KTP: Record<'drill' | 'sor' | 'soch', Record<40 | 45, number[]>> = {
+  drill: { 40: [2, 5, 4, 5, 16, 6, 2], 45: [2, 5, 4, 6, 17, 8, 3] },
+  sor: { 40: [2, 4, 4, 8, 20, 2], 45: [2, 5, 4, 11, 20, 3] },
+  soch: { 40: [2, 36, 2], 45: [2, 40, 3] },
+}
+export function buildKtp(x: KtpLesson, length: 40 | 45, seed: number): Scenario {
+  const r = seeded(seed), course = courseOfLesson(x), all = course.lessons, at = all.indexOf(x)
+  const earlier = [...(before(course)?.lessons ?? []), ...all.slice(0, at)].filter((y) => y.kind !== 'soch')
+  const seen = new Set<string>()
+  // own task types first; when they run out, the nearest lessons studied before
+  const spare = [...new Set(earlier.slice().reverse().flatMap((y) => y.g))]
+  const fill = (g: string[], n: number, q: Rng) => { const a = draw(g, n, q, seen); for (let i = 0; a.length < n && i < spare.length; i++) if (!g.includes(spare[i])) a.push(...draw([spare[i]], Math.min(2, n - a.length), q, seen)); for (let i = at; a.length < n && i < all.length; i++) a.push(...draw(all[i].g, n - a.length, q, seen)); return a }
+  const prev = earlier.at(-1) ?? null, prevUnit = earlier.slice().reverse().find((y) => y.unit !== x.unit) ?? prev
+  const cards = (f: string[]) => f.map((id) => formulas.find((y) => y.id === id)).filter((y): y is Formula => !!y)
+  const sorted = (a: Item[]) => a.sort((p, q) => rank[p.level] - rank[q.level])
+  const stages: Stage[] = [], add = (key: StageKey, minutes: number, rest: Partial<Stage> = {}) => stages.push({ key, minutes, ...rest })
+  const variants = (g: string[], n: number) => [fill(g, n, seeded(seed * 7 + 1)), fill(g, n, seeded(seed * 7 + 2))].map(sorted)
+  const own = cards(x.f), home = (g: string[]) => fill(g, 3, seeded(seed * 7 + 3))
+  const warmup = () => draw(prev?.g ?? x.g, 4, r, new Set(seen))
+  const warm4 = () => { const a = warmup(); return a.length >= 4 ? a : [...a, ...fill(prev?.g ?? x.g, 4 - a.length, r)] }
+  const taught = (from: number) => [...new Set(all.slice(from, at + 1).filter((y) => y.kind !== 'soch').flatMap((y) => y.g))]
+  if (x.kind === 'soch') {
+    const m = MIN_KTP.soch[length], g = taught(all.findIndex((y) => y.quarter === x.quarter)), n = Math.min(8, Math.max(6, g.length))
+    // one task of every type of the quarter, evenly
+    const list = g.length > n ? Array.from({ length: n }, (_, i) => g[Math.floor((i * g.length) / n)]) : g
+    add('org', m[0]); add('check', m[1], { label: 'soch', variants: variants(list, n) }); add('reflect', m[2], { homework: home(g) })
+  } else if (x.kind === 'sor') {
+    const m = MIN_KTP.sor[length], lastSor = all.slice(0, at).map((y) => y.kind === 'sor' || y.kind === 'soch').lastIndexOf(true), g = taught(lastSor + 1)
+    const warmUp = warm4()
+    add('org', m[0]); add('warmup', m[1], { problems: warmUp }); add('recall', m[2], { formulas: own.slice(0, 2), rule: own.length ? undefined : x.rule })
+    add('practice', m[3], { problems: sorted(fill(x.g, 3, r)) }); add('check', m[4], { label: 'sor', variants: variants(g.slice(-5), 5) }); add('reflect', m[5], { homework: home(x.g) })
+  } else if (x.kind === 'new') {
+    const m = MINUTES[length], warmUp = warm4(), pf = cards(prevUnit?.f ?? []), worked = draw(x.g.slice(0, 1), 1, r, seen)[0] ?? draw(x.g, 1, r, seen)[0]
+    add('org', m.org); add('warmup', m.warmup, { problems: warmUp })
+    add('recall', m.recall, { formulas: pf.slice(0, 2), rule: pf.length ? undefined : prevUnit?.rule })
+    add('new', m.new, { formulas: own, rule: x.rule, worked })
+    add('practice', m.practice, { problems: sorted(fill(x.g, length === 45 ? 6 : 5, r)) }); add('check', m.check, { variants: variants(x.g, 3) }); add('reflect', m.reflect, { homework: home(x.g) })
+  } else {
+    const m = MIN_KTP.drill[length], warmUp = warm4(), worked = draw(x.g.slice().reverse(), 1, r, seen)[0]
+    add('org', m[0]); add('warmup', m[1], { problems: warmUp })
+    add('recall', m[2], { formulas: own, rule: x.rule }); add('new', m[3], { label: 'example', formulas: [], worked })
+    add('practice', m[4], { problems: sorted(fill(x.g, length === 45 ? 8 : 7, r)) }); add('check', m[5], { variants: variants(x.g, 3) }); add('reflect', m[6], { homework: home(x.g) })
+  }
+  return { lesson: x, topic: x.topic, title: x.title, prevTitle: prev && x.kind !== 'soch' ? prev.title : null, grade: x.grade, stages, total: stages.reduce((a, b) => a + b.minutes, 0) }
 }
