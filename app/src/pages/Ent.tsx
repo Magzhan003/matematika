@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { MistakeHint } from '../components/MistakeHint'
 import { ProblemVisual } from '../components/ProblemVisual'
 import { Solution } from '../components/ProblemCard'
@@ -9,6 +9,8 @@ import { EntTrainer } from './Materials'
 import { sections, topicById, type Section } from '../data/topics'
 import type { Lang } from '../i18n'
 import { choices, gens, gensFor, sectionOfGen, type Problem } from '../lib/bank'
+import { loadPlan, todayIso } from '../lib/entplan'
+import { useRole } from '../lib/role'
 import { useStore } from '../lib/store'
 
 type Preset = { id: string; n: number; min: number | null; section?: Section; topic?: string }
@@ -51,6 +53,10 @@ export function Ent() {
   const [startAt, setStartAt] = useState(0)
   const [now, setNow] = useState(Date.now())
   const [open, setOpen] = useState<number | null>(null)
+  const { role } = useRole()
+  const { hash } = useLocation()
+  // "#mock", "#trainer": the links of the plan and of the steps lead to a block of this page
+  useEffect(() => { if (phase === 'setup' && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }) }, [hash, phase])
 
   const start = (p: Preset) => {
     const ex = buildExam(p.n, p.section, p.topic)
@@ -86,11 +92,28 @@ export function Ent() {
   const score = useMemo(() => answers.filter((a, i) => opts[i] && a === opts[i].correct).length, [answers, opts])
 
   if (phase === 'setup') {
+    const plan = loadPlan(), todayPlan = plan?.days.find((d) => d.date === todayIso())?.lessons?.length ?? 0
     return (
       <div className="page" style={{ display: 'grid', gap: 16 }}>
         <h1 style={{ margin: 0 }}>{t('ent.title')}</h1>
-        <Link className="card ep-link" to="/ent-plan">📅 <b>{t('ep.title')}</b> <span className="muted small">— {t('ep.linkHint')}</span></Link>
-        <Link className="mat-link" to="/materials">📚 {t('mat.entLink')}</Link>
+        <p className="muted" style={{ margin: 0 }}>{t('ent.lead')}</p>
+        <ol className="ent-steps">
+          <li><Link to="/diagnostic"><span className="ent-step-n">1</span><b>📊 {t('ent.steps.diag')}</b><span className="muted small">{t('ent.steps.diagHint')}</span></Link></li>
+          <li><Link to="/ent-plan"><span className="ent-step-n">2</span><b>📅 {t('ent.steps.plan')}</b><span className="muted small">{todayPlan ? t('ent.steps.planToday', { n: todayPlan }) : t('ent.steps.planHint')}</span></Link></li>
+          <li><a href="#trainer" onClick={(e) => { e.preventDefault(); document.getElementById('trainer')?.scrollIntoView({ behavior: 'smooth' }) }}><span className="ent-step-n">3</span><b>🎯 {t('ent.steps.trainer')}</b><span className="muted small">{t('ent.steps.trainerHint')}</span></a></li>
+          <li><a href="#mock" onClick={(e) => { e.preventDefault(); document.getElementById('mock')?.scrollIntoView({ behavior: 'smooth' }) }}><span className="ent-step-n">4</span><b>⏱ {t('ent.steps.mock')}</b><span className="muted small">{t('ent.steps.mockHint')}</span></a></li>
+        </ol>
+        {role === 'teacher' && (
+          <div className="card ent-teacher">
+            <b>📋 {t('ent.teacher.title')}</b>
+            <ul>
+              <li>{t('ent.teacher.print')} <Link to="/materials">{t('ent.teacher.printLink')}</Link></li>
+              <li>{t('ent.teacher.assign')} <Link to="/tasks">{t('ent.teacher.assignLink')}</Link></li>
+              <li>{t('ent.teacher.results')} <Link to="/journal">{t('ent.teacher.resultsLink')}</Link></li>
+            </ul>
+          </div>
+        )}
+        <h2 id="mock" className="ent-h2">⏱ {t('ent.mockTitle')}</h2>
         <p className="muted" style={{ margin: 0 }}>{t('ent.intro')}</p>
         <div className="grid">
           {presets.map((p, i) => (
@@ -101,7 +124,6 @@ export function Ent() {
             </button>
           ))}
         </div>
-        <EntTrainer />
         <button className="card literacy-card" onClick={() => start(literacy)}>
           <span style={{ fontSize: 28 }}>📊</span>
           <span style={{ display: 'grid', gap: 4, textAlign: 'left' }}>
@@ -118,6 +140,7 @@ export function Ent() {
           </div>
           <div><button className="btn btn-primary" onClick={() => start({ id: 'topic', n: 10, min: null, section: topicSec })}>{t('ent.startTopic')}</button></div>
         </div>
+        <div id="trainer"><EntTrainer /></div>
         {ent.length > 0 && (
           <div className="card">
             <strong>{t('ent.history')}</strong>
