@@ -53,7 +53,9 @@
 /* lesson player and problems */
 .lesson-kind { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-2); font-weight: 700; }
 .lesson-text { font-size: 18px; line-height: 1.6; }
-.board { background: var(--card-2); border: 1px solid var(--line); }
+.board { background: var(--card-2); border: 1px solid var(--line); color: var(--ink); }
+.board .katex { color: var(--ink); }
+.board .board-more { color: var(--muted) !important; }
 .problem-text { font-size: 17px; line-height: 1.55; }
 .ent-item.ok { border-color: color-mix(in srgb, #22c55e 55%, var(--line)); }
 .ent-item.bad { border-color: color-mix(in srgb, #ef4444 55%, var(--line)); }
