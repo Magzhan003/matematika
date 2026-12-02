@@ -13,6 +13,7 @@ import { progressionGens } from '../../lib/trainer/progressions'
 import { algebraicGens, explogSystemGens, functionGens, inequalityGens, modulusGens, numericGens, spaceGens, systemGens, trigIneqGens } from '../../lib/trainer/sections'
 import { trigEqGens, trigFormGens } from '../../lib/trainer/trig'
 import { wordGens } from '../../lib/trainer/word'
+import { complexGens, countGens, fnMoreGens, literacyGens, numberGens, paramGens, rightTrigGens } from '../../lib/trainer/more'
 import { l, type L, type Material } from './types'
 
 const SIZE = 20
@@ -49,7 +50,7 @@ export const trainerChapters: TrainerChapter[] = [
     s('tr-3-6', '§6', 'Көрсеткіштік және логарифмдік жүйелер', 'Показательные и логарифмические системы', ['log-eq', 'exp-fn'], explogSystemGens),
   ] },
   { n: 'IV', title: l('Тригонометриялық функциялар', 'Тригонометрические функции'), sections: [
-    s('tr-4-1', '§1', 'Тригонометриялық түрлендірулер', 'Тригонометрические преобразования', ['trig-identities', 'trig-reduction', 'trig-addition', 'trig-double', 'trig-basics'], trigFormGens),
+    s('tr-4-1', '§1', 'Тригонометриялық түрлендірулер', 'Тригонометрические преобразования', ['trig-identities', 'trig-reduction', 'trig-addition', 'trig-double', 'trig-basics'], [...trigFormGens, ...rightTrigGens]),
     s('tr-4-2', '§2', 'Тригонометриялық теңдеулер', 'Тригонометрические уравнения', ['trig-equations'], trigEqGens),
     s('tr-4-3', '§3', 'Тригонометриялық теңсіздіктер', 'Тригонометрические неравенства', ['trig-inequalities'], trigIneqGens),
   ] },
@@ -61,7 +62,7 @@ export const trainerChapters: TrainerChapter[] = [
     s('tr-6-1', '', 'Мәтіндік есептер', 'Текстовые задачи', ['word-problems', 'percents', 'proportions'], wordGens),
   ] },
   { n: 'VII', title: l('Анализ бастамалары', 'Начала анализа'), sections: [
-    s('tr-7-1', '§1', 'Функция және оның қасиеттері', 'Функция и её свойства', ['other-fn', 'quadratic-fn', 'linear-fn'], functionGens),
+    s('tr-7-1', '§1', 'Функция және оның қасиеттері', 'Функция и её свойства', ['other-fn', 'quadratic-fn', 'linear-fn'], [...functionGens, ...fnMoreGens]),
     s('tr-7-2', '§2', 'Функцияларды дифференциалдау', 'Дифференцирование функций', ['derivative-table', 'derivative-rules'], only(calculusGens, 'derivative-at', 'derivative-chain', 'motion')),
     s('tr-7-3', '§3–4', 'Туындыны қолдану. Жанама', 'Применение производной. Касательная', ['derivative-apply'], only(calculusGens, 'tangent', 'extremum', 'segment-max', 'decreasing')),
     s('tr-7-5', '§5', 'Алғашқы функция және интеграл', 'Первообразная и интеграл', ['antiderivatives', 'integrals', 'integrals-table'], only(calculusGens, 'antiderivative', 'integral', 'parabola-area')),
@@ -79,6 +80,15 @@ export const trainerChapters: TrainerChapter[] = [
   { n: 'X', title: l('Координаттар және векторлар', 'Координаты и векторы'), sections: [
     s('tr-10-1', '§1', 'Декарттық координаттар', 'Декартовы координаты', ['coord-plane'], only(vectorGens, 'distance', 'midpoint', 'circle-equation', 'space-distance'), 'geometry'),
     s('tr-10-2', '§2', 'Векторлар', 'Векторы', ['vectors'], only(vectorGens, 'dot', 'perpendicular', 'vector-length'), 'geometry'),
+  ] },
+  { n: 'XI', title: l('Сандар, параметр, комплекс сандар', 'Числа, параметры, комплексные числа'), sections: [
+    s('tr-11-1', '§1', 'Сандардың қасиеттері. ЕҮОБ, ЕКОЕ', 'Свойства чисел. НОД, НОК', ['divisibility', 'proportions'], numberGens),
+    s('tr-11-2', '§2', 'Параметрі бар теңдеулер мен теңсіздіктер', 'Уравнения и неравенства с параметром', ['quadratic', 'inequalities'], paramGens),
+    s('tr-11-3', '§3', 'Комплекс сандар', 'Комплексные числа', ['complex'], complexGens),
+  ] },
+  { n: 'XII', title: l('Комбинаторика, ықтималдық, статистика. Математикалық сауаттылық', 'Комбинаторика, вероятность, статистика. Математическая грамотность'), sections: [
+    s('tr-12-1', '§1', 'Комбинаторика, ықтималдық, статистика', 'Комбинаторика, вероятность, статистика', ['combinatorics', 'probability', 'statistics'], countGens),
+    s('tr-12-2', '§2', 'Логикалық есептер, шифрлар, фигуралар', 'Логические задачи, шифры, фигуры', ['literacy'], literacyGens),
   ] },
 ]
 const all = trainerChapters.flatMap((c) => c.sections.map((x) => ({ c, x })))
