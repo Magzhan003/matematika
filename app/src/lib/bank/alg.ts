@@ -137,7 +137,7 @@ export const algGens: Gen[] = [
   G('factor-trinomial', 'quadratic', 'medium', 8, (r) => {
     const r1 = nz(r, -8, 8), r2 = nz(r, -8, 8), c = [1, -(r1 + r2), r1 * r2]
     const f = (k: number) => `(x ${k > 0 ? '-' : '+'} ${Math.abs(k)})`
-    return { text: T.factor, tex: poly(c), answer: `${f(r1)}${f(r2)}`, solve: polyIn(c), solveAction: 'factor', wrong: [`${f(-r1)}${f(-r2)}`, `${f(r1)}${f(-r2)}`, `(x - ${r1 * r2})(x - 1)`, `${f(r1 + 1)}${f(r2 - 1)}`, `${f(-r1)}${f(r2)}`] }
+    return { text: T.factor, tex: poly(c), answer: `${f(r1)}${f(r2)}`, solve: polyIn(c), solveAction: 'factor', wrong: [`${f(-r1)}${f(-r2)}`, `${f(r1)}${f(-r2)}`, `(x ${r1 * r2 < 0 ? '+' : '-'} ${Math.abs(r1 * r2)})(x - 1)`, `${f(r1 + 1)}${f(r2 - 1)}`, `${f(-r1)}${f(r2)}`] }
   }),
   G('lin-ineq', 'inequalities', 'easy', 8, (r) => {
     const a = nz(r, -6, 6), x0 = ri(r, -8, 8), b = ri(r, -10, 10), c = a * x0 + b

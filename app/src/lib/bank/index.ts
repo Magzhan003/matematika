@@ -34,13 +34,20 @@ export function choices(p: Problem, r: Rng = Math.random, n = 5): { options: str
   let wrong = [...(p.mistakes ?? []).map((m) => m.tex), ...(p.wrong ?? [])].filter((w) => w !== p.answer)
   if (wrong.length < n - 1 && p.values?.length === 1) wrong = [...wrong, ...numericWrong(p.values[0], r, n)]
   wrong = [...new Set(wrong)].filter((w) => w !== p.answer)
+  // a bare number among answers written as "a = 2" or "12 см" would give the right one away: write it the same way
+  const one = p.answer.match(/^([^\d]*?)(-?\d+(?:\{,\}\d+)?)([^\d]*)$/)
+  if (one && (one[1] || one[3])) wrong = [...new Set(wrong.map((w) => (/^-?\d+(?:\{,\}\d+)?$/.test(w) ? `${one[1]}${w}${one[3]}` : w)))].filter((w) => w !== p.answer)
+  const v = p.answer.match(/^([a-zA-Z](?:_\{?\w+\}?)?\s*=\s*)/)
+  if (v) wrong = [...new Set(wrong.map((w) => (w.includes('=') ? w : v[1] + w)))].filter((w) => w !== p.answer)
+  // "e - -1" from a shifted number: one sign
+  wrong = [...new Set(wrong.map((w) => w.replace(/-\s*-\s*/g, '+ ').replace(/\+\s*-\s*/g, '- ')))].filter((w) => w !== p.answer)
   // fallback: shift the last number of the answer until there are enough options
   for (const k of [1, -1, 2, -2, 3, 5]) {
     if (wrong.length >= n - 1) break
     const w = p.answer.replace(/-?\d+(?!.*\d)/, (m) => String(Number(m) + k))
     if (w !== p.answer && !wrong.includes(w)) wrong.push(w)
   }
-  wrong = wrong.slice(0, n - 1)
+  wrong = [...new Set(wrong.map((w) => w.replace(/-\s*-\s*/g, '+ ').replace(/\+\s*-\s*/g, '- ')))].filter((w) => w !== p.answer).slice(0, n - 1)
   const options = [...wrong, p.answer].sort(() => r() - 0.5)
   return { options, correct: options.indexOf(p.answer) }
 }
