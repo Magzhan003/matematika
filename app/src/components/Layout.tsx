@@ -5,13 +5,14 @@ import { isTeacherPath, studentOnly, useRole } from '../lib/role'
 import { useStore } from '../lib/store'
 import { Login } from '../pages/Login'
 import { CloudLogin } from '../pages/CloudLogin'
-import { cloud, useActiveDevices } from '../lib/cloud'
+import { cloud, useActiveDevices, useCloud } from '../lib/cloud'
 import { AccountMenu, DeviceWarning } from './AccountMenu'
 import { CloudSync } from './CloudSync'
 import { Icon } from './Icon'
 import { MathKeyboard } from './MathKeyboard'
 import { Presenter } from './Presenter'
 import { Whiteboard } from './Whiteboard'
+import { Welcome } from './Welcome'
 
 const main = [
   { to: '/', key: 'home', icon: 'home' },
@@ -74,6 +75,9 @@ export function Layout() {
   const { role } = useRole()
   // online: this browser reports itself every minute; more than 5 active devices → warning
   const dev = useActiveDevices()
+  const { profile } = useCloud()
+  // a student account sold directly has no name yet: ask for it once
+  const welcome = !!cloud && profile?.role === 'student' && !profile.full_name.trim()
   // a student does not see the teacher's tools
   const items = extra.filter((e) => (role === 'teacher' ? !studentOnly.includes(e.to) : !isTeacherPath(e.to)) && (!e.online || !!cloud))
 
@@ -136,6 +140,7 @@ export function Layout() {
         {role === 'student' && isTeacherPath(loc.pathname) ? <Navigate to="/" replace /> : <Outlet />}
       </main>
 
+      {welcome && <Welcome />}
       {board && <Whiteboard onClose={() => setBoard(false)} />}
       {pres && <Presenter onClose={() => setPres(false)} />}
       {kbd && <MathKeyboard onClose={() => setKbd(false)} />}

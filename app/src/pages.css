@@ -74,3 +74,9 @@
   .page { padding-top: 0; }
   .page:not(.home) > h1::before, .page:not(.home) > div > h1:first-child::before, .page:not(.home) > .no-print > h1:first-child::before { display: none; }
 }
+
+/* first sign-in of a sold student account: name, class, ЕНТ date */
+.wel-back { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 30, .55); backdrop-filter: blur(4px); overflow-y: auto; }
+.wel { width: min(480px, 100%); display: grid; gap: 14px; padding: 24px; box-shadow: var(--shadow-2); }
+.wel-f { display: grid; gap: 6px; }
+.wel .btn { justify-self: stretch; }
