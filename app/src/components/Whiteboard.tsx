@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { blocked } from '../lib/demo'
 
 type Tool = 'pen' | 'marker' | 'line' | 'text' | 'eraser'
 type Bg = 'white' | 'grid' | 'dark' | 'clear'
@@ -117,6 +118,7 @@ export function Whiteboard({ onClose, transparent = false, docked = false, stora
     setText(null)
   }
   const download = () => {
+    if (blocked()) return
     const c = canvas.current!
     const out = document.createElement('canvas')
     const box = c.parentElement!.getBoundingClientRect()

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { blocked } from '../lib/demo'
 import { exportProgress, useStore } from '../lib/store'
 
 /** Save all progress to a file and load it back (another phone, another browser, after cleaning). */
@@ -10,6 +11,7 @@ export function Backup() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const save = () => {
+    if (blocked()) return
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([exportProgress()], { type: 'application/json' }))
     a.download = `matematika-progress-${new Date().toISOString().slice(0, 10)}.json`

@@ -272,6 +272,24 @@ grant execute on function public.create_student(uuid, text, text, text) to authe
 grant execute on function public.reset_student_password(uuid, text) to authenticated;
 grant execute on function public.delete_student(uuid) to authenticated;
 
+-- ---------- демо-аккаунт (миграция 005) ----------
+create or replace function public.is_demo() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select (raw_app_meta_data ->> 'demo')::boolean from auth.users where id = auth.uid()), false)
+$$;
+grant execute on function public.is_demo() to authenticated;
+
+-- Пометить учителя как демо (только из SQL Editor)
+create or replace function public.admin_make_demo(p_login text)
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"demo": true}'::jsonb, updated_at = now()
+  where email = lower(p_login) || '@teachers.invalid';
+  if not found then raise exception 'no teacher %', p_login; end if;
+end $$;
+revoke all on function public.admin_make_demo(text) from public, anon, authenticated;
+
 -- ---------- права и правила доступа ----------
 -- (в новых проектах Supabase доступ к таблицам и функциям не выдаётся автоматически — выдаём явно)
 grant usage on schema public to authenticated;
@@ -292,12 +310,12 @@ alter table public.submissions enable row level security;
 create policy profiles_read on public.profiles for select to authenticated
   using (id = auth.uid() or public.is_my_student(id));
 create policy profiles_name on public.profiles for update to authenticated
-  using (id = auth.uid() or public.is_my_student(id))
-  with check (id = auth.uid() or public.is_my_student(id));
+  using ((id = auth.uid() and not public.is_demo()) or public.is_my_student(id))
+  with check ((id = auth.uid() and not public.is_demo()) or public.is_my_student(id));
 
 create policy classes_teacher on public.classes for all to authenticated
   using (teacher_id = auth.uid())
-  with check (teacher_id = auth.uid() and public.my_role() = 'teacher');
+  with check (teacher_id = auth.uid() and public.my_role() = 'teacher' and not public.is_demo());
 create policy classes_student on public.classes for select to authenticated
   using (id = public.my_class());
 

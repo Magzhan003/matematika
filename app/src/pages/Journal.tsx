@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { blocked } from '../lib/demo'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ProblemVisual } from '../components/ProblemVisual'
 import { Solution } from '../components/ProblemCard'
@@ -119,6 +120,7 @@ function WorkView({ work, code, title, onBack }: { work: Work; code: string; tit
   const variantsUsed = Math.max(1, ...table.map((r) => r.res.variant + 1))
 
   const exportCsv = () => {
+    if (blocked()) return
     const head = [t('jr.student'), t('jr.variant'), ...Array.from({ length: n }, (_, i) => `#${i + 1}`), t('jr.points'), '%', t('jr.mark'), t('jr.minutes')]
     const lines = table.map((r) => {
       const s = r.res.ok.filter(Boolean).length

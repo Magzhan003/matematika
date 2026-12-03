@@ -13,6 +13,8 @@ import { MathKeyboard } from './MathKeyboard'
 import { Presenter } from './Presenter'
 import { Whiteboard } from './Whiteboard'
 import { Welcome } from './Welcome'
+import { DemoGate } from './DemoGate'
+import { isDemoSession } from '../lib/demo'
 
 const main = [
   { to: '/', key: 'home', icon: 'home' },
@@ -75,7 +77,7 @@ export function Layout() {
   const { role } = useRole()
   // online: this browser reports itself every minute; more than 5 active devices → warning
   const dev = useActiveDevices()
-  const { profile } = useCloud()
+  const { profile, session } = useCloud()
   // a student account sold directly has no name yet: ask for it once
   const welcome = !!cloud && profile?.role === 'student' && !profile.full_name.trim()
   // a student does not see the teacher's tools
@@ -95,7 +97,7 @@ export function Layout() {
   if (!role) return cloud ? <CloudLogin /> : <Login />
 
   return (
-    <>
+    <DemoGate>
       <header className="topbar no-print">
         <div className="topbar-inner">
           <NavLink to="/" className="logo">
@@ -134,7 +136,7 @@ export function Layout() {
           </div>
         </div>
       </header>
-      {dev.overLimit && <DeviceWarning count={dev.list.length} />}
+      {dev.overLimit && !isDemoSession(session) && <DeviceWarning count={dev.list.length} />}
 
       <main className="shell">
         {role === 'student' && isTeacherPath(loc.pathname) ? <Navigate to="/" replace /> : <Outlet />}
@@ -160,6 +162,6 @@ export function Layout() {
         </button>
         {moreMenu && <div className="more-sheet">{moreMenu}</div>}
       </nav>
-    </>
+    </DemoGate>
   )
 }

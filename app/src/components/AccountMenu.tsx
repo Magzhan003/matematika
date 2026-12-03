@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { isDemoSession } from '../lib/demo'
 import { cloud, deviceId, DEVICE_LIMIT, errKey, signOutOthers, updateMyName, useCloud, type DeviceRow } from '../lib/cloud'
 import { useRole } from '../lib/role'
 import { useStore } from '../lib/store'
@@ -13,7 +14,9 @@ const minutesAgo = (iso: string) => Math.max(0, Math.round((Date.now() - new Dat
 export function AccountMenu({ devices, overLimit, onDevicesChanged }: { devices: DeviceRow[]; overLimit: boolean; onDevicesChanged: () => void }) {
   const { t } = useTranslation()
   const { role, logout } = useRole()
-  const { profile, refreshProfile } = useCloud()
+  const { profile, refreshProfile, session } = useCloud()
+  // the shared demo account: nobody may rename it or sign the other visitors out
+  const demo = isDemoSession(session)
   const { name: localName, setName } = useStore()
   const shown = (cloud ? profile?.full_name : localName) || ''
   const [open, setOpen] = useState(false)
@@ -86,7 +89,7 @@ export function AccountMenu({ devices, overLimit, onDevicesChanged }: { devices:
                 ))}
                 {!devices.length && <li className="muted small">{t('cl.loading')}</li>}
               </ul>
-              {devices.length > 1 && <button className="btn btn-sm" onClick={kickOthers} disabled={busy}>{t('acc.signOutOthers')}</button>}
+              {devices.length > 1 && !demo && <button className="btn btn-sm" onClick={kickOthers} disabled={busy}>{t('acc.signOutOthers')}</button>}
             </div>
           )}
 

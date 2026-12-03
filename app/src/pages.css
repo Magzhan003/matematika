@@ -80,3 +80,21 @@
 .wel { width: min(480px, 100%); display: grid; gap: 14px; padding: 24px; box-shadow: var(--shadow-2); }
 .wel-f { display: grid; gap: 6px; }
 .wel .btn { justify-self: stretch; }
+
+/* ---------- demo account: countdown, blocked actions, end screen ---------- */
+.demo-bar { position: sticky; top: 0; z-index: 150; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 8px 16px; background: var(--accent); color: var(--accent-ink); font-size: 14px; }
+.demo-bar b { font-variant-numeric: tabular-nums; font-size: 16px; }
+.demo-bar b.demo-last { animation: demo-blink 1s steps(2) infinite; }
+.demo-bar a { color: inherit; font-weight: 700; text-decoration: underline; }
+@keyframes demo-blink { 50% { opacity: .35; } }
+.demo-note { position: fixed; left: 50%; bottom: 84px; z-index: 260; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; background: var(--ink); color: var(--card); font-size: 14px; box-shadow: var(--shadow-2); }
+.demo-end { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 16px; background: var(--space, #0b0a24); overflow-y: auto; }
+.demo-end-card { width: min(460px, 100%); display: grid; gap: 14px; padding: 28px 24px; text-align: center; }
+.demo-end-card .btn { justify-self: stretch; }
+.demo-end-ic { font-size: 44px; line-height: 1; }
+body.demo { -webkit-user-select: none; user-select: none; }
+body.demo input, body.demo textarea, body.demo [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+@media print {
+  body.demo * { display: none !important; }
+  body.demo::after { content: 'Демо · Demo'; display: block; padding: 40px; font: 20px sans-serif; }
+}

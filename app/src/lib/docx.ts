@@ -3,6 +3,7 @@
  * so a teacher can edit both the text and the formulas.
  */
 import katex from 'katex'
+import { blocked } from './demo'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
 
@@ -167,6 +168,7 @@ export function docx(body: string, size = 12): Uint8Array<ArrayBuffer> {
   ])
 }
 export function download(bytes: Uint8Array<ArrayBuffer>, name: string) {
+  if (blocked()) return
   const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
   a.href = url; a.download = name.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim()
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000)
